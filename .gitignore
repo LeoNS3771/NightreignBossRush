@@ -1,0 +1,20 @@
+# Arquivos do jogo (extraídos, originais ou modificados) - não vão para o repositório
+work/
+original/
+output/
+variantes/
+release/NightreignBossRush/mod/
+release/*.zip
+catalogo/
+
+# Ferramentas de terceiros (baixadas por instalar/atualizar_base) e DLL do jogo
+tools/witchy/
+tools/witchy.zip
+tools/oo2core_9_win64.dll
+tools/ref/*.cs
+
+# Python / sistema
+__pycache__/
+*.pyc
+Thumbs.db
+desktop.ini

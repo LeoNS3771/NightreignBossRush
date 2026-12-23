@@ -1,0 +1,9 @@
+profileVersion = "v1"
+
+[[supports]]
+game = "nightreign"
+
+# Nightreign Boss Rush (caminho relativo a este arquivo)
+[[packages]]
+id = "nightreign-bossrush"
+path = "mod"

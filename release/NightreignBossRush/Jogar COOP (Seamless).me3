@@ -1,0 +1,16 @@
+profileVersion = "v1"
+
+[[supports]]
+game = "nightreign"
+
+# Seamless Co-op: a pasta SeamlessCoop precisa estar AO LADO da pasta NightreignBossRush
+# (as duas dentro da pasta onde fica o nightreign.exe).
+# load_early evita o erro "SignIn is not available".
+[[natives]]
+path = '..\SeamlessCoop\nrsc.dll'
+load_early = true
+
+# Nightreign Boss Rush (caminho relativo a este arquivo)
+[[packages]]
+id = "nightreign-bossrush"
+path = "mod"

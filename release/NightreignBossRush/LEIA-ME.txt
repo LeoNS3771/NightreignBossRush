@@ -1,0 +1,128 @@
+﻿=====================================================================
+  NIGHTREIGN BOSS RUSH  v1.2
+  Mod para ELDEN RING NIGHTREIGN: pule direto para o boss final, solo ou em coop.
+=====================================================================
+
+O QUE O MOD FAZ
+---------------
+- Todos os personagens começam no NÍVEL 15 e com 500.000 RUNAS.
+- Começa com 6 frascos de cura (3 normais + 3 extras).
+- A tempestade não causa dano e o relógio do dia anda bem rápido.
+- Uns 20 segundos depois do pouso, o jogo considera os dias 1 e 2 concluídos
+  e leva você (com tela de carregamento) para a GRAÇA ANTES DA PORTA DO BOSS FINAL.
+  Ali você pode gastar as runas, se preparar e entrar na luta normalmente.
+- O mod não altera nenhum arquivo do jogo. Ele só é carregado quando você abre
+  o jogo pelo perfil do mod. Abrindo pelo jeito normal, o jogo fica original.
+
+
+O QUE VOCÊ PRECISA
+------------------
+1. ELDEN RING NIGHTREIGN original da Steam, atualizado.
+2. ME3 (Mod Engine 3), o carregador de mods.
+   Download do instalador para Windows:
+   https://github.com/garyttierney/me3/releases/latest
+   Baixe o arquivo "me3_installer.exe" (ou com nome parecido) e instale.
+3. SOMENTE PARA JOGAR EM GRUPO: o mod "Seamless Co-op" para Nightreign (do LukeYui,
+   no Nexus Mods). Siga as instruções dele para instalar. No fim deve existir uma pasta
+   "SeamlessCoop" dentro da pasta do jogo.
+
+
+INSTALAÇÃO (uma vez só)
+-----------------------
+1. Abra a pasta do jogo. Na Steam: clique com o botão direito no Nightreign >
+   Gerenciar > Explorar arquivos locais. Entre na pasta "Game", onde fica o "nightreign.exe".
+2. Copie a pasta "NightreignBossRush" (esta pasta, com este arquivo) para DENTRO dessa pasta.
+   Vai ficar assim:
+       ...\ELDEN RING NIGHTREIGN\Game\nightreign.exe
+       ...\ELDEN RING NIGHTREIGN\Game\SeamlessCoop\          (só se você usa o Seamless)
+       ...\ELDEN RING NIGHTREIGN\Game\NightreignBossRush\    <- esta pasta
+   (Para jogar SOLO, a pasta pode ficar em qualquer lugar. Para o COOP, precisa ficar
+    ao lado da pasta SeamlessCoop.)
+3. Pronto.
+
+
+COMO JOGAR - ESCOLHA UM DOS DOIS JEITOS
+---------------------------------------
+JEITO 1: pelo ME3 Manager / perfil padrão do ME3 (recomendado se você já usa o ME3 Manager)
+  1. Dê dois cliques em "Instalar no ME3.bat", dentro da pasta NightreignBossRush.
+     Ele adiciona o mod ao perfil padrão do ME3 (o mesmo que o ME3 Manager usa).
+     Ele procura o Seamless Co-op: primeiro no seu perfil do ME3, depois na pasta SeamlessCoop
+     ao lado. Se não achar, abre uma janela para você escolher o arquivo "nrsc.dll" do
+     Seamless (Cancelar = jogar só solo). Ele também acerta o "Jogar COOP (Seamless).me3".
+     Os outros mods que você já tinha no perfil continuam lá, e é feito um backup do perfil antes.
+  2. Abra o jogo pelo ME3 Manager (ou pelo atalho do ME3) como você já faz.
+  - Se mudar a pasta NightreignBossRush de lugar, rode o "Instalar no ME3.bat" de novo.
+  - Para tirar o mod do perfil: "Remover do ME3.bat".
+
+JEITO 2: pelos arquivos .me3 desta pasta
+  Deixe a Steam aberta e dê DOIS CLIQUES em um destes arquivos:
+  - "Jogar SOLO.me3"             -> sozinho
+  - "Jogar COOP (Seamless).me3"  -> em grupo, com o Seamless Co-op
+    (ele procura a pasta SeamlessCoop AO LADO da pasta NightreignBossRush. Se a sua pasta
+     estiver em outro lugar, rode o "Instalar no ME3.bat" uma vez, que ele acerta o caminho.)
+  Se o Windows perguntar com qual programa abrir, escolha o "me3.exe" (fica na pasta onde
+  o ME3 foi instalado).
+
+Na partida: escolha o personagem e comece uma expedição normalmente. Uns 20 segundos depois
+de pousar, a tela carrega e vocês aparecem na graça antes da porta do boss final.
+
+
+JOGANDO EM GRUPO (COOP)
+-----------------------
+- TODOS do grupo precisam usar este MESMO mod (mesma versão) e abrir pelo
+  "Jogar COOP (Seamless).me3". Confira a versão no fim deste arquivo.
+- Para entrar no grupo, siga as instruções do próprio Seamless Co-op.
+- O Seamless usa um save separado do jogo normal (extensão definida em
+  "SeamlessCoop\nrsc_settings.ini"), então o progresso do coop fica nesse save.
+- Quem conta os 20 segundos é o HOST. Quando ele vai para o dia 3, o grupo todo vai junto
+  (cada um com a sua tela de carregamento, como no jogo normal). Se o aviso do host não chegar,
+  os outros vão sozinhos 5 segundos depois. Durante o carregamento, quem chegou primeiro espera
+  os outros: é normal o loading demorar alguns segundos a mais.
+
+
+IMPORTANTE
+----------
+- NÃO use o mod no online oficial do jogo. Use só solo ou com o Seamless Co-op.
+- Faça um BACKUP do seu save antes da primeira vez: copie a pasta
+  %APPDATA%\Nightreign  (cole isso na barra de endereço do Windows Explorer).
+- Se o jogo receber uma ATUALIZAÇÃO, o mod pode parar de funcionar ou dar erro até
+  sair uma versão nova dele. Nesse caso, jogue pelo jeito normal até lá.
+
+
+PROBLEMAS COMUNS
+----------------
+- Dois cliques no .me3 não faz nada / abre o Bloco de Notas:
+    reinstale o ME3 pelo instalador. Ou clique com o botão direito no .me3 > Abrir com >
+    Escolher outro aplicativo > me3.exe.
+- O jogo não abre pelo ME3:
+    deixe a Steam aberta e logada, e verifique os arquivos do jogo na Steam.
+- Pelo "Jogar COOP (Seamless).me3" o jogo abre OFFLINE / sem o Seamless:
+    o ME3 não achou o nrsc.dll. Rode o "Instalar no ME3.bat" (ele acha o Seamless ou pede
+    para você escolher o nrsc.dll) e abra de novo.
+- Erro "SignIn is not available":
+    abra pelo "Jogar COOP (Seamless).me3" (ele já carrega o Seamless do jeito certo) e
+    confira se a pasta SeamlessCoop está ao lado da pasta NightreignBossRush.
+- "Instalar no ME3.bat" fecha na hora ou dá erro de permissão:
+    clique com o botão direito nele > Executar como administrador, ou tire a pasta de dentro
+    de "Arquivos de Programas".
+- Erro dizendo que não achou "nrsc.dll":
+    a pasta NightreignBossRush não está ao lado da pasta SeamlessCoop. Veja a INSTALAÇÃO.
+- Não fui levado ao boss final:
+    espere uns 30 segundos depois de pousar. Se não acontecer, confira se o jogo foi aberto
+    pelo arquivo .me3 (no nível 15 com 500.000 runas = o mod está ativo).
+
+
+DESINSTALAR
+-----------
+Se usou o JEITO 1, rode "Remover do ME3.bat" primeiro. Depois apague a pasta NightreignBossRush.
+Nenhum arquivo do jogo foi modificado.
+
+
+VERSÃO
+------
+Nightreign Boss Rush v1.2 (23/12/2026)
+Código da versão: 0ec5d074168d356e
+(Todos do grupo devem ter o mesmo código. Ele também aparece no arquivo versao.txt.)
+
+v1.2: corrigido o loading infinito do coop (só o host ia para o dia 3).
+v1.1: em coop o grupo vai junto para o dia 3 (antes o cliente era "desconectado").
