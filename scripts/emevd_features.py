@@ -235,7 +235,44 @@ def buff_event(speffect):
     ]
 
 
-def add_features(model, flask_extra, warp, buffs, log, final=None):
+EV_TOKEN = 1991          # troca ficha de arma -> arma (um evento, um INIT por ficha)
+ITEM_GOODS = 3
+
+
+def token_event(drop_entity):
+    """Parâmetros: X0 = ficha (EquipParamGoods), X4 = flag da arma (eventFlagId da linha do grupo da
+    ItemTableParam). Só troca no m12 (onde fica o personagem que solta o tesouro): fora dele a ficha
+    fica guardada. Roda localmente, como o 90035088 do jogo (2000[2] 0 + Force Character Treasure)."""
+    ins = [
+        I(2000, 2, 0),
+        I(3, 4, 1, ITEM_GOODS, 0, 1),      # grupo 1: jogador TEM a ficha (id via X0)
+        I(3, 8, 1, 1, 12, 0, 0, 0),        # grupo 1: E está no m12
+        I(0, 0, 0, 1, 1),                  # espera o grupo 1
+        I(2003, 24, ITEM_GOODS, 0, 1),     # Remove Item From Player: 1 ficha (id via X0)
+        # leva o personagem que solta até o jogador, como o 90035202 do jogo (tipo 2 = personagem,
+        # dummypoly 900 do jogador, copia o chão do jogador) e espera como ele (0.25 s)
+        I(2004, 42, drop_entity, 2, PLAYER, 900, PLAYER),
+        I(1001, 0, 0.25),
+        _set_flag(0, 1),                   # liga a flag da arma (X4): só a linha dela vale no grupo
+        I(2004, 37, drop_entity),          # Force Character Treasure: a recompensa aparece no jogador
+        I(1001, 0, 1.0),
+        _set_flag(0, 0),                   # desliga: o lote volta a não dar nada
+        I(1000, 4, 1),                     # reinicia: troca a próxima ficha
+    ]
+    # (instrução, byte de destino, byte de origem nos argumentos do INIT, tamanho, nº do parâmetro)
+    params = [struct.pack("<qqqii", 1, 4, 0, 4, 1),
+              struct.pack("<qqqii", 4, 4, 0, 4, 1),
+              struct.pack("<qqqii", 7, 4, 4, 4, 2),
+              struct.pack("<qqqii", 10, 4, 4, 4, 2)]
+    return ins, params
+
+
+def token_init(slot, token, flag):
+    """2000[00] Initialize Event(slot, EV_TOKEN, ficha, flag)."""
+    return [2000, 0, struct.pack("<iIii", slot, EV_TOKEN, token, flag), -1]
+
+
+def add_features(model, flask_extra, warp, buffs, log, final=None, tokens=None):
     """Adiciona os eventos ao modelo do common.emevd. warp = (áreas, atraso, iterações) ou None."""
     from emevd_write import Ev
     used = {e.id for e in model.events}
@@ -260,6 +297,7 @@ def add_features(model, flask_extra, warp, buffs, log, final=None):
     for k, (sp, label) in enumerate(buffs):
         new.append((EV_BUFF_BASE + k, buff_event(sp)))
         log(f"buff: SpEffect {sp} ({label}) (evento {EV_BUFF_BASE + k})")
+    n_inits = 0
     for eid, instrs in new:
         if eid in used:
             raise RuntimeError(f"evento {eid} já existe no common.emevd")
@@ -267,4 +305,18 @@ def add_features(model, flask_extra, warp, buffs, log, final=None):
         ev.instrs = instrs
         model.events.append(ev)
         ev0.instrs.append(init_event(eid))
-    return len(new)
+        n_inits += 1
+    if tokens:
+        if EV_TOKEN in used:
+            raise RuntimeError(f"evento {EV_TOKEN} já existe no common.emevd")
+        ev = Ev(EV_TOKEN)
+        import shop
+        ev.instrs, ev.params = token_event(shop.DROP_ENTITY)
+        model.events.append(ev)
+        for slot, (token, flag, *_rest) in enumerate(tokens):
+            ev0.instrs.append(token_init(slot, token, flag))
+        n_inits += len(tokens)
+        log(f"loja: {len(tokens)} fichas viram arma no chão no m12 (evento {EV_TOKEN}, um INIT por ficha, "
+            f"tesouro da entidade {shop.DROP_ENTITY})")
+        new.append((EV_TOKEN, None))
+    return len(new), n_inits

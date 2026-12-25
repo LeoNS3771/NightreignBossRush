@@ -1,5 +1,5 @@
 ﻿=====================================================================
-  NIGHTREIGN BOSS RUSH  v1.2
+  NIGHTREIGN BOSS RUSH  v1.12
   Mod para ELDEN RING NIGHTREIGN: pule direto para o boss final, solo ou em coop.
 =====================================================================
 
@@ -8,9 +8,15 @@ O QUE O MOD FAZ
 - Todos os personagens começam no NÍVEL 15 e com 500.000 RUNAS.
 - Começa com 6 frascos de cura (3 normais + 3 extras).
 - A tempestade não causa dano e o relógio do dia anda bem rápido.
-- Uns 20 segundos depois do pouso, o jogo considera os dias 1 e 2 concluídos
+- Logo no começo da expedição (2 segundos, ainda na queda do céu), o jogo considera os dias 1 e 2 concluídos
   e leva você (com tela de carregamento) para a GRAÇA ANTES DA PORTA DO BOSS FINAL.
   Ali você pode gastar as runas, se preparar e entrar na luta normalmente.
+- O VENDEDOR ao lado dessa graça vende TUDO DE GRAÇA: todas as armas do Nightreign, todos os
+  consumíveis e Pedras de Forja, à vontade. As armas aparecem como FICHAS (com o ícone e o nome da
+  arma). Na graça do dia 3 a ficha vira a arma, que aparece AOS SEUS PÉS como uma recompensa de boss
+  (com passivas aleatórias): interaja com ela e a arma vai para um espaço vazio,
+  ou o jogo pergunta qual arma trocar. Fichas compradas no dia 1 ficam guardadas até o dia 3.
+  Os nomes das fichas existem em português e inglês (em outros idiomas o nome fica em branco). Os vendedores do mapa no dia 1 também vendem tudo de graça.
 - O mod não altera nenhum arquivo do jogo. Ele só é carregado quando você abre
   o jogo pelo perfil do mod. Abrindo pelo jeito normal, o jogo fica original.
 
@@ -63,8 +69,8 @@ JEITO 2: pelos arquivos .me3 desta pasta
   Se o Windows perguntar com qual programa abrir, escolha o "me3.exe" (fica na pasta onde
   o ME3 foi instalado).
 
-Na partida: escolha o personagem e comece uma expedição normalmente. Uns 20 segundos depois
-de pousar, a tela carrega e vocês aparecem na graça antes da porta do boss final.
+Na partida: escolha o personagem e comece uma expedição normalmente. Uns 2 segundos depois
+de começar (ainda caindo do céu), a tela carrega e vocês aparecem na graça antes da porta do boss final.
 
 
 JOGANDO EM GRUPO (COOP)
@@ -74,7 +80,7 @@ JOGANDO EM GRUPO (COOP)
 - Para entrar no grupo, siga as instruções do próprio Seamless Co-op.
 - O Seamless usa um save separado do jogo normal (extensão definida em
   "SeamlessCoop\nrsc_settings.ini"), então o progresso do coop fica nesse save.
-- Quem conta os 20 segundos é o HOST. Quando ele vai para o dia 3, o grupo todo vai junto
+- Quem conta os 2 segundos é o HOST. Quando ele vai para o dia 3, o grupo todo vai junto
   (cada um com a sua tela de carregamento, como no jogo normal). Se o aviso do host não chegar,
   os outros vão sozinhos 5 segundos depois. Durante o carregamento, quem chegou primeiro espera
   os outros: é normal o loading demorar alguns segundos a mais.
@@ -108,7 +114,7 @@ PROBLEMAS COMUNS
 - Erro dizendo que não achou "nrsc.dll":
     a pasta NightreignBossRush não está ao lado da pasta SeamlessCoop. Veja a INSTALAÇÃO.
 - Não fui levado ao boss final:
-    espere uns 30 segundos depois de pousar. Se não acontecer, confira se o jogo foi aberto
+    espere uns 10 segundos depois do começo da expedição. Se não acontecer, confira se o jogo foi aberto
     pelo arquivo .me3 (no nível 15 com 500.000 runas = o mod está ativo).
 
 
@@ -120,9 +126,19 @@ Nenhum arquivo do jogo foi modificado.
 
 VERSÃO
 ------
-Nightreign Boss Rush v1.2 (23/12/2026)
-Código da versão: 0ec5d074168d356e
+Nightreign Boss Rush v1.12 (25/12/2026)
+Código da versão: 5cacb951b6684600
 (Todos do grupo devem ter o mesmo código. Ele também aparece no arquivo versao.txt.)
 
+v1.12: a recompensa da ficha aparece aos seus pés; o pulo para o dia 3 acontece 2 s após o início (sem esperar o pouso).
+v1.11: a arma da ficha agora cai no chão na graça do dia 3, como recompensa de boss.
+v1.10: a arma da ficha agora vem pelo mesmo caminho dos baús do jogo (antes não entrava no inventário).
+v1.9: cada ficha agora dá só a sua arma (antes dava todas as armas depois dela).
+v1.8: armas vendidas como fichas que viram a arma ao comprar (a loja do jogo só mostrava uma arma).
+v1.7: armas de volta com passivas, cada uma no seu próprio sorteio da loja (teste).
+v1.6: o vendedor mostra todas as armas (agora como armas comuns, sem passivas).
+v1.5: a loja grátis agora vale no vendedor certo (o do dia 3 usa a lista do vendedor de campo).
+v1.4: o vendedor mostra todas as armas (antes aparecia só uma).
+v1.3: vendedor do dia 3 vende todas as armas e itens de graça.
 v1.2: corrigido o loading infinito do coop (só o host ia para o dia 3).
 v1.1: em coop o grupo vai junto para o dia 3 (antes o cliente era "desconectado").

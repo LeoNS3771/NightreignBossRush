@@ -50,6 +50,47 @@ class ParamXml:
         self.defaults = {f.get("name"): f.get("defaultValue") for f in self.root.find("fields")}
         self.rows = {int(r.get("id")): r for r in self.root.find("rows")}
         self.changes = []
+        self.removed = set()
+        self.groups = {}      # id -> [valores]: grupos (várias linhas com o mesmo id), conferidos à parte
+
+    def remove_rows(self, pred):
+        rows_el = self.root.find("rows")
+        gone = [rid for rid in self.rows if pred(rid)]
+        for rid in gone:
+            rows_el.remove(self.rows.pop(rid))
+            self.removed.add(rid)
+        return len(gone)
+
+    def add_row(self, rid, values):
+        if rid in self.rows:
+            raise KeyError(f"{self.path.name}: linha {rid} já existe")
+        el = ET.Element("row", {"id": str(rid)})
+        rows_el = self.root.find("rows")
+        pos = sum(1 for r in rows_el if int(r.get("id")) < rid)   # mantém as linhas em ordem de id
+        rows_el.insert(pos, el)
+        self.rows[rid] = el
+        self.removed.discard(rid)
+        for field, value in values.items():
+            if field not in self.defaults:
+                raise KeyError(f"{self.path.name}: campo desconhecido {field}")
+            el.set(field, str(value))
+            self.changes.append((rid, field, "(nova)", str(value)))
+
+    def add_group(self, rid, rows):
+        """Várias linhas com o mesmo id (grupo da ItemTableParam), na ordem dada."""
+        if rid in self.rows:
+            raise KeyError(f"{self.path.name}: linha {rid} já existe")
+        rows_el = self.root.find("rows")
+        pos = sum(1 for r in rows_el if int(r.get("id")) < rid)
+        for n, values in enumerate(rows):
+            el = ET.Element("row", {"id": str(rid)})
+            for field, value in values.items():
+                if field not in self.defaults:
+                    raise KeyError(f"{self.path.name}: campo desconhecido {field}")
+                el.set(field, str(value))
+            rows_el.insert(pos + n, el)
+            self.rows[rid] = el
+        self.groups[rid] = [{k: str(v) for k, v in r.items()} for r in rows]
 
     def get(self, rid, field):
         r = self.rows[rid]
@@ -169,6 +210,11 @@ def apply_config(cfg):
             p.set(rid, f"item_{n:02d}", iid)
             p.set(rid, f"itemNum_{n:02d}", qty)
 
+    # ---- Loja grátis no vendedor da graça do dia 3 ----
+    if yes(cfg.get("loja", "ativar", fallback="nao")):
+        import shop
+        shop.build_shop(load("ShopLineupParam"), CLEAN, log, load)
+
     return edited
 
 
@@ -271,6 +317,8 @@ def build_events(cfg, edited):
             fh.writelines(l + "\n" for l in lines)
 
     add_new_events(cfg, mod_dir)
+    import shop
+    shop.build_msgs(ROOT / "work" / "msg", mod_dir, log)
 
     game = cfg.get("jogo", "pasta", fallback=r"D:\Users\polen\Documents\games\ELDEN RING NIGHTREIGN")
     nrsc = Path(game) / "SeamlessCoop" / "nrsc.dll"
@@ -365,8 +413,8 @@ def add_new_events(cfg, mod_dir):
     final = None
     if yes(cfg.get("boss_final", "ativar", fallback="nao")):
         final = cfg.getfloat("boss_final", "atraso_segundos", fallback=20.0)
-        if not 5 <= final <= 600:
-            raise ValueError("[boss_final] atraso_segundos precisa estar entre 5 e 600")
+        if not 2 <= final <= 600:
+            raise ValueError("[boss_final] atraso_segundos precisa estar entre 2 e 600")
         dest = cfg.get("boss_final", "destino", fallback="graca").strip().lower()
         if dest not in ("graca", "boss"):
             raise ValueError("[boss_final] destino precisa ser graca ou boss")
@@ -377,7 +425,9 @@ def add_new_events(cfg, mod_dir):
     buffs += [(s, "SpEffect direto") for s in _id_list(cfg, "buffs", "speffects")]
     seen = set()
     buffs = [b for b in buffs if not (b[0] in seen or seen.add(b[0]))]
-    if not (extra or warp or buffs or final is not None):
+    import shop
+    tokens = list(shop.TOKENS)
+    if not (extra or warp or buffs or final is not None or tokens):
         return
 
     target = mod_dir / "event" / "common.emevd.dcx"
@@ -387,7 +437,7 @@ def add_new_events(cfg, mod_dir):
     model = emevd_write.Model(raw)
     before = {e.id: [list(i) for i in e.instrs] for e in model.events}
     lines = []
-    n = emevd_features.add_features(model, extra, warp, buffs, lines.append, final)
+    n, n_inits = emevd_features.add_features(model, extra, warp, buffs, lines.append, final, tokens)
     new_raw = model.build()
 
     # Conferência: eventos originais intactos; o evento 0 só ganhou INITs no fim.
@@ -397,7 +447,7 @@ def add_new_events(cfg, mod_dir):
             old = before[e.id]
             cur = [list(i) for i in e.instrs]
             if e.id == 0:
-                if cur[:len(old)] != old or len(cur) != len(old) + n:
+                if cur[:len(old)] != old or len(cur) != len(old) + n_inits:
                     raise RuntimeError("evento 0 alterado além dos INITs novos")
             elif cur != old:
                 raise RuntimeError(f"evento original {e.id} mudou")
@@ -440,6 +490,11 @@ def verify_build(edited):
     bad = 0
     for name, px in edited.items():
         vx = ParamXml(unpacked / f"{name}.param.xml")
+        extra = (set(vx.rows) - set(px.rows)) | (set(px.rows) - set(vx.rows))
+        if extra:
+            bad += len(extra)
+            log(f"  ERRO {name}: linhas sobrando/faltando {sorted(extra)[:10]}")
+            continue
         for rid, field, old, new in px.changes:
             got = vx.get(rid, field)
             if got != new and not _float_eq(got, new):
@@ -456,6 +511,24 @@ def verify_build(edited):
                     bad += 1
                     if bad < 20:
                         log(f"  MUDANÇA INESPERADA {name} {rid} {f}: {a} -> {b}")
+        # contagem total de linhas (pega linhas repetidas perdidas, que o dicionário por id esconde)
+        n_px, n_vx = len(list(px.root.find("rows"))), len(list(vx.root.find("rows")))
+        if n_px != n_vx:
+            bad += 1
+            log(f"  ERRO {name}: {n_px} linhas esperadas, vieram {n_vx}")
+        # grupos: todas as linhas com o mesmo id, na ordem
+        for rid, want in px.groups.items():
+            got = [r for r in vx.root.find("rows") if int(r.get("id")) == rid]
+            if len(got) != len(want):
+                bad += 1
+                log(f"  ERRO {name} grupo {rid}: {len(want)} linhas esperadas, vieram {len(got)}")
+                continue
+            for n, (w, g) in enumerate(zip(want, got)):
+                for f, v in w.items():
+                    gv = g.get(f, vx.defaults[f])
+                    if gv != v and not _float_eq(gv, v):
+                        bad += 1
+                        log(f"  ERRO {name} grupo {rid} linha {n} {f}: esperado {v}, veio {gv}")
     if bad:
         raise RuntimeError(f"verificação falhou: {bad} valores incorretos")
     log("verificação OK: todos os params conferidos")

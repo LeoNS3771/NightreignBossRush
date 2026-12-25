@@ -48,6 +48,7 @@ def extract_msgs(game_dir):
                 data = data[:unpadded]
             out = MSG / lang
             out.mkdir(parents=True, exist_ok=True)
+            (out / "item_dlc01.msgbnd.dcx").write_bytes(bytes(data))   # original (modelo do DCX)
             (out / "item_dlc01.msgbnd").write_bytes(dcx.decompress(bytes(data)))
             n_ok += 1
     return n_ok
