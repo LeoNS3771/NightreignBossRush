@@ -1,5 +1,5 @@
 ﻿=====================================================================
-  NIGHTREIGN BOSS RUSH  v1.13
+  NIGHTREIGN BOSS RUSH  v1.15
   Mod para ELDEN RING NIGHTREIGN: pule direto para o boss final, solo ou em coop.
 =====================================================================
 
@@ -11,12 +11,10 @@ O QUE O MOD FAZ
 - Logo no começo da expedição (2 segundos, ainda na queda do céu), o jogo considera os dias 1 e 2 concluídos
   e leva você (com tela de carregamento) para a GRAÇA ANTES DA PORTA DO BOSS FINAL.
   Ali você pode gastar as runas, se preparar e entrar na luta normalmente.
-- O VENDEDOR ao lado dessa graça vende TUDO DE GRAÇA: todas as armas do Nightreign, todos os
-  consumíveis e Pedras de Forja, à vontade. As armas aparecem como FICHAS (com o ícone e o nome da
-  arma). Na graça do dia 3 a ficha vira a arma, que CAI NO CHÃO perto do vendedor como uma recompensa de boss
-  (com passivas aleatórias): interaja com ela e a arma vai para um espaço vazio,
-  ou o jogo pergunta qual arma trocar. Uma ficha de cada arma por vez. Fichas compradas no dia 1 ficam guardadas até o dia 3.
-  Os nomes das fichas existem em português e inglês (em outros idiomas o nome fica em branco). Os vendedores do mapa no dia 1 também vendem tudo de graça.
+- O VENDEDOR ao lado dessa graça vende TUDO DE GRAÇA: todas as armas do Nightreign, os talismãs, todos os
+  consumíveis e Pedras de Forja, à vontade. A arma comprada vai direto para o seu equipamento
+  (espaço vazio, ou o jogo pergunta qual arma trocar), para cada jogador, também no coop.
+  Os vendedores do mapa no dia 1 também vendem tudo de graça.
 - O mod não altera nenhum arquivo do jogo. Ele só é carregado quando você abre
   o jogo pelo perfil do mod. Abrindo pelo jeito normal, o jogo fica original.
 
@@ -126,10 +124,12 @@ Nenhum arquivo do jogo foi modificado.
 
 VERSÃO
 ------
-Nightreign Boss Rush v1.13 (25/12/2026)
-Código da versão: fa6f748903f98264
+Nightreign Boss Rush v1.15 (25/12/2026)
+Código da versão: c67f6c45c6fe1e27
 (Todos do grupo devem ter o mesmo código. Ele também aparece no arquivo versao.txt.)
 
+v1.15: armas vendidas direto na loja (sem ficha e sem recompensa no chão); funciona para todos no coop.
+v1.14: talismãs na loja; no coop, cada jogador solta a própria recompensa da ficha.
 v1.13: a loja mostra todos os itens (Fragmentos de Luz Estelar, bolus, comidas, dardos, sebos, Pedras de Forja); o "Comprar" não segue mais o jogador; uma ficha por vez.
 v1.12: a recompensa da ficha aparece aos seus pés; o pulo para o dia 3 acontece 2 s após o início (sem esperar o pouso).
 v1.11: a arma da ficha agora cai no chão na graça do dia 3, como recompensa de boss.

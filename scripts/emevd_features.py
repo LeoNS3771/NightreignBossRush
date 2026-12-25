@@ -251,17 +251,23 @@ def token_event(drop_entity):
         I(2003, 24, ITEM_GOODS, 0, 1),     # Remove Item From Player: 1 ficha (id via X0)
         # (v1.12 levava o personagem até o jogador com 2004[42], mas ele é o mesmo que tem a conversa
         #  da loja (TalkId 800001200 no MSB): o "Comprar" passou a seguir o jogador. Não mover.)
+        # Coop: o tesouro só sai na máquina que controla o personagem (no coop, o host). Igual ao 90035088
+        # e ao 90035202 do jogo: quem vai soltar toma o controle (Set Network Update Authority 8192),
+        # solta e devolve (autoridade 0). Assim cada jogador solta a própria recompensa.
+        I(2004, 28, drop_entity, 8192),
+        I(1001, 0, 0.5),                   # dá tempo do controle chegar pela rede
         _set_flag(0, 1),                   # liga a flag da arma (X4): só a linha dela vale no grupo
         I(2004, 37, drop_entity),          # Force Character Treasure: a arma cai ao lado do personagem
         I(1001, 0, 1.0),
         _set_flag(0, 0),                   # desliga: o lote volta a não dar nada
+        I(2004, 28, drop_entity, 0),       # devolve o controle (como o 90035088)
         I(1000, 4, 1),                     # reinicia: troca a próxima ficha
     ]
     # (instrução, byte de destino, byte de origem nos argumentos do INIT, tamanho, nº do parâmetro)
     params = [struct.pack("<qqqii", 1, 4, 0, 4, 1),
               struct.pack("<qqqii", 4, 4, 0, 4, 1),
-              struct.pack("<qqqii", 5, 4, 4, 4, 2),
-              struct.pack("<qqqii", 8, 4, 4, 4, 2)]
+              struct.pack("<qqqii", 7, 4, 4, 4, 2),
+              struct.pack("<qqqii", 10, 4, 4, 4, 2)]
     return ins, params
 
 

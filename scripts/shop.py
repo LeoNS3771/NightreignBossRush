@@ -38,7 +38,8 @@ FIELD_SHOPS = (1, 3, 4, 5)                     # lojas de campo (armas tipo 6 ve
 GOODS_CONSUMABLE = "0"                       # goodsType: consumível
 GOODS_EXTRA = {"14"}                         # goodsType: Pedras de Forja
 GOODS_IDS_EXTRA = {10050}                    # Bolsa Pequena
-EQUIP_GOODS, EQUIP_CUSTOM_WEAPON = "3", "6"
+EQUIP_GOODS, EQUIP_CUSTOM_WEAPON, EQUIP_ACCESSORY = "3", "6", "2"
+TABLE_ACCESSORY = "4"                        # itemCategory da ItemTableParam: EquipParamAccessory
 TOKEN_BASE = 2100000          # EquipParamGoods: fichas de arma (faixa livre; os textos usam os mesmos ids)
 DROP_TABLE = 2100000          # ItemTableParam: grupo (várias linhas com o mesmo id) com as armas
 DROP_LOT = 2100000            # ItemLotParam_enemy: lote do tesouro (sozinho: 2099999/2100001 não existem,
@@ -52,6 +53,7 @@ TABLE_CUSTOM_WEAPON = 6       # itemCategory da ItemTableParam: EquipParamCustom
 TOKEN_TEMPLATE = 10050        # Bolsa Pequena: item simples, com categoria própria na grade da loja
 TOKEN_SORT_BASE = 100000      # depois da Bolsa Pequena (sortId 1040)
 TOKENS = []                   # [(ficha, flag, arma custom, arma base)] preenchido por build_shop
+WEAPON_MODE = "loja"          # "loja": arma direto na loja (v1.15); "ficha": ficha -> tesouro no m12 (v1.8-v1.14)
 
 
 def _load(clean, name):
@@ -118,11 +120,31 @@ def shop_pool(clean):
     return goods_ids, weapon_ids
 
 
+def talisman_pool(clean, msg_dir):
+    """Talismãs (EquipParamAccessory) que o jogo usa: os da ItemTableParam (categoria 4, ligados ou não) e
+    os das lojas (equipType 2), que tenham nome em português. O jogo vende talismã direto na loja
+    (linhas 1095-1097/5095-5098 com equipType 2), sem ficha."""
+    import dcx, msgedit
+    acc, aget = _load(clean, "EquipParamAccessory")
+    acc = {int(r.get("id")): r for r in acc}
+    table, tget = _load(clean, "ItemTableParam")
+    shops, sget = _load(clean, "ShopLineupParam")
+    src = {int(tget(r, "itemId")) for r in table if tget(r, "itemCategory") == TABLE_ACCESSORY}
+    src |= {int(sget(r, "equipId")) for r in shops if sget(r, "equipType") == EQUIP_ACCESSORY}
+    files = msgedit.bnd4_files(dcx.decompress((Path(msg_dir) / "porbr" / "item_dlc01.msgbnd.dcx").read_bytes()))
+    names = {}
+    for n, raw in files.items():
+        if n.startswith("AccessoryName"):
+            names.update({k: v for k, v in msgedit.read_fmg_full(raw).items() if v})
+    ids = [i for i in src if i in acc and names.get(i)]
+    return sorted(ids, key=lambda i: (int(aget(acc[i], "sortGroupId")), int(aget(acc[i], "sortId")), i))
+
+
 def _in_shop(rid):
     return any(lo <= rid <= hi for lo, hi in SHOP_RANGES)
 
 
-def build_shop(px, clean, log, load):
+def build_shop(px, clean, log, load, msg_dir):
     """Troca as faixas SHOP_RANGES da ShopLineupParam (px: ParamXml) pela loja grátis e cria as fichas
     (EquipParamGoods), o grupo de armas (ItemTableParam), o lote (ItemLotParam_enemy) e o tesouro do
     NpcParam. load(nome) devolve o ParamXml editável."""
@@ -135,6 +157,60 @@ def build_shop(px, clean, log, load):
     customs = {int(r.get("id")): r for r in customs}
     weapons, wget = _load(clean, "EquipParamWeapon")
     weapons = {int(r.get("id")): r for r in weapons}
+    TOKENS.clear()
+    if WEAPON_MODE == "ficha":
+        _build_tokens(weapon_ids, goods, lots, table, npc, customs, cget, weapons, wget)
+    else:
+        # Arma direto na loja (equipType 6 = EquipParamCustomWeapon, igual às linhas 3245/3745 do jogo).
+        # Nos testes v1.4-v1.7 só a Caçador de Serpentes apareceu: é a ÚNICA arma com sellValue -1.
+        # Mesma regra dos itens: sem valor de venda, todas aparecem. A compra é local (cada jogador
+        # compra na própria tela), então funciona igual para host e cliente no coop.
+        weps = load("EquipParamWeapon")
+        bases = sorted({int(cget(customs[cid], "targetWeaponId")) for cid in weapon_ids})
+        unsell_w = [b for b in bases if weps.get(b, "sellValue") != "-1"]
+        for b in unsell_w:
+            weps.set(b, "sellValue", -1)
+        log(f"loja: {len(unsell_w)} armas ficaram sem valor de venda (vendidas direto, sem ficha)")
+
+    # A loja esconde item cujo valor de venda (sellValue) é maior que o preço de compra (anti-exploração:
+    # comprar por 0 e vender por runas). Conferido nos vídeos: todos os itens que apareceram têm
+    # sellValue -1 e todos os que sumiram (fragmentos, bolus, comidas, dardos, sebos, Pedras de Forja)
+    # têm sellValue > 0. Com preço 0, o item precisa de sellValue -1 (= não vende), igual aos que aparecem.
+    unsell = [i for i in goods_ids if goods.get(i, "sellValue") != "-1"]
+    for i in unsell:
+        goods.set(i, "sellValue", -1)
+    log(f"loja: {len(unsell)} itens ficaram sem valor de venda para aparecerem na loja de preço 0")
+
+    talismans = talisman_pool(clean, msg_dir)
+    accs = load("EquipParamAccessory")
+    unsell_acc = [i for i in talismans if accs.get(i, "sellValue") not in ("-1", "0")]
+    for i in unsell_acc:
+        accs.set(i, "sellValue", -1)       # mesma regra da loja: valor de venda acima do preço esconde
+
+    entries = ([(EQUIP_GOODS, i) for i in goods_ids] + [(EQUIP_ACCESSORY, i) for i in talismans]
+               + ([(EQUIP_GOODS, t[0]) for t in TOKENS] if WEAPON_MODE == "ficha"
+                  else [(EQUIP_CUSTOM_WEAPON, cid) for cid in weapon_ids]))
+    for lo, hi in SHOP_RANGES:
+        if len(entries) > hi - lo + 1:
+            raise ValueError(f"loja: {len(entries)} itens não cabem na faixa {lo}..{hi}")
+    removed = px.remove_rows(_in_shop)
+    for lo, _hi in SHOP_RANGES:
+        for n, (etype, eid) in enumerate(entries):
+            px.add_row(lo + n, {
+                "disableParam_NT": 0, "equipId": eid, "value": 0, "equipType": etype,
+                "eventFlag_forStock": 0, "eventFlag_forRelease": 0, "sellQuantity": -1,
+                "unknown_2c": NO_LOTTERY, "unknown_3a": NO_LOTTERY,
+                "unknown_3c": NO_LOTTERY, "unknown_4a": NO_LOTTERY,
+            })
+    faixas = ", ".join(f"{lo}..{hi}" for lo, hi in SHOP_RANGES)
+    log(f"loja grátis ({faixas}): {len(goods_ids)} itens + {len(talismans)} talismãs + {len(weapon_ids)} armas "
+        f"({'fichas' if WEAPON_MODE == 'ficha' else 'direto'}) "
+        f"(substituiu {removed} linhas originais)")
+    return len(goods_ids), len(TOKENS)
+
+
+def _build_tokens(weapon_ids, goods, lots, table, npc, customs, cget, weapons, wget):
+    """Modo antigo (v1.8-v1.14): uma ficha por arma que vira tesouro no m12. Só funcionava no host."""
     template = {k: v for k, v in goods.rows[TOKEN_TEMPLATE].attrib.items() if k != "id"}
     if len(weapon_ids) > 9800 - FLAG_BASE + 1:
         raise ValueError("loja: armas demais para o trecho de flags 9430-9800")
@@ -146,7 +222,6 @@ def build_shop(px, clean, log, load):
     if npc.get(DROP_NPC, "rewardItemLot_2") != "-1":
         raise ValueError(f"loja: NpcParam {DROP_NPC} já tem rewardItemLot_2")
 
-    TOKENS.clear()
     rows = []
     for k, cid in enumerate(weapon_ids):
         token, flag = TOKEN_BASE + k, FLAG_BASE + k
@@ -160,33 +235,6 @@ def build_shop(px, clean, log, load):
     lots.add_row(DROP_LOT, {"lotItemId01": DROP_TABLE, "lotItemCategory01": LOT_ITEM_TABLE,
                             "lotItemBasePoint01": 1000, "lotItemNum01": 1})
     npc.set(DROP_NPC, "rewardItemLot_2", DROP_LOT)
-
-    # A loja esconde item cujo valor de venda (sellValue) é maior que o preço de compra (anti-exploração:
-    # comprar por 0 e vender por runas). Conferido nos vídeos: todos os itens que apareceram têm
-    # sellValue -1 e todos os que sumiram (fragmentos, bolus, comidas, dardos, sebos, Pedras de Forja)
-    # têm sellValue > 0. Com preço 0, o item precisa de sellValue -1 (= não vende), igual aos que aparecem.
-    unsell = [i for i in goods_ids if goods.get(i, "sellValue") != "-1"]
-    for i in unsell:
-        goods.set(i, "sellValue", -1)
-    log(f"loja: {len(unsell)} itens ficaram sem valor de venda para aparecerem na loja de preço 0")
-
-    entries = goods_ids + [t[0] for t in TOKENS]
-    for lo, hi in SHOP_RANGES:
-        if len(entries) > hi - lo + 1:
-            raise ValueError(f"loja: {len(entries)} itens não cabem na faixa {lo}..{hi}")
-    removed = px.remove_rows(_in_shop)
-    for lo, _hi in SHOP_RANGES:
-        for n, eid in enumerate(entries):
-            px.add_row(lo + n, {
-                "disableParam_NT": 0, "equipId": eid, "value": 0, "equipType": EQUIP_GOODS,
-                "eventFlag_forStock": 0, "eventFlag_forRelease": 0, "sellQuantity": -1,
-                "unknown_2c": NO_LOTTERY, "unknown_3a": NO_LOTTERY,
-                "unknown_3c": NO_LOTTERY, "unknown_4a": NO_LOTTERY,
-            })
-    faixas = ", ".join(f"{lo}..{hi}" for lo, hi in SHOP_RANGES)
-    log(f"loja grátis ({faixas}): {len(goods_ids)} itens + {len(TOKENS)} fichas de arma "
-        f"(substituiu {removed} linhas originais)")
-    return len(goods_ids), len(TOKENS)
 
 
 # ---------- textos das fichas ----------

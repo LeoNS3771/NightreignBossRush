@@ -213,7 +213,7 @@ def apply_config(cfg):
     # ---- Loja grátis no vendedor da graça do dia 3 ----
     if yes(cfg.get("loja", "ativar", fallback="nao")):
         import shop
-        shop.build_shop(load("ShopLineupParam"), CLEAN, log, load)
+        shop.build_shop(load("ShopLineupParam"), CLEAN, log, load, ROOT / "work" / "msg")
 
     return edited
 
