@@ -249,12 +249,10 @@ def token_event(drop_entity):
         I(3, 8, 1, 1, 12, 0, 0, 0),        # grupo 1: E está no m12
         I(0, 0, 0, 1, 1),                  # espera o grupo 1
         I(2003, 24, ITEM_GOODS, 0, 1),     # Remove Item From Player: 1 ficha (id via X0)
-        # leva o personagem que solta até o jogador, como o 90035202 do jogo (tipo 2 = personagem,
-        # dummypoly 900 do jogador, copia o chão do jogador) e espera como ele (0.25 s)
-        I(2004, 42, drop_entity, 2, PLAYER, 900, PLAYER),
-        I(1001, 0, 0.25),
+        # (v1.12 levava o personagem até o jogador com 2004[42], mas ele é o mesmo que tem a conversa
+        #  da loja (TalkId 800001200 no MSB): o "Comprar" passou a seguir o jogador. Não mover.)
         _set_flag(0, 1),                   # liga a flag da arma (X4): só a linha dela vale no grupo
-        I(2004, 37, drop_entity),          # Force Character Treasure: a recompensa aparece no jogador
+        I(2004, 37, drop_entity),          # Force Character Treasure: a arma cai ao lado do personagem
         I(1001, 0, 1.0),
         _set_flag(0, 0),                   # desliga: o lote volta a não dar nada
         I(1000, 4, 1),                     # reinicia: troca a próxima ficha
@@ -262,8 +260,8 @@ def token_event(drop_entity):
     # (instrução, byte de destino, byte de origem nos argumentos do INIT, tamanho, nº do parâmetro)
     params = [struct.pack("<qqqii", 1, 4, 0, 4, 1),
               struct.pack("<qqqii", 4, 4, 0, 4, 1),
-              struct.pack("<qqqii", 7, 4, 4, 4, 2),
-              struct.pack("<qqqii", 10, 4, 4, 4, 2)]
+              struct.pack("<qqqii", 5, 4, 4, 4, 2),
+              struct.pack("<qqqii", 8, 4, 4, 4, 2)]
     return ins, params
 
 

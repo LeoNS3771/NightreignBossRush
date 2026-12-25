@@ -152,7 +152,7 @@ def build_shop(px, clean, log, load):
         token, flag = TOKEN_BASE + k, FLAG_BASE + k
         base = int(cget(customs[cid], "targetWeaponId"))
         goods.add_row(token, {**template, "iconId": wget(weapons[base], "iconId"),
-                              "sortId": TOKEN_SORT_BASE + k, "maxNum": 99})
+                              "sortId": TOKEN_SORT_BASE + k, "maxNum": 1})   # 1 por vez: 99 fichas = 99 recompensas
         rows.append({"disableParam_NT": 0, "itemCategory": TABLE_CUSTOM_WEAPON, "itemId": cid,
                      "chanceWeight": 100, "quantity": 1, "eventFlagId": flag})
         TOKENS.append((token, flag, cid, base))
@@ -160,6 +160,15 @@ def build_shop(px, clean, log, load):
     lots.add_row(DROP_LOT, {"lotItemId01": DROP_TABLE, "lotItemCategory01": LOT_ITEM_TABLE,
                             "lotItemBasePoint01": 1000, "lotItemNum01": 1})
     npc.set(DROP_NPC, "rewardItemLot_2", DROP_LOT)
+
+    # A loja esconde item cujo valor de venda (sellValue) é maior que o preço de compra (anti-exploração:
+    # comprar por 0 e vender por runas). Conferido nos vídeos: todos os itens que apareceram têm
+    # sellValue -1 e todos os que sumiram (fragmentos, bolus, comidas, dardos, sebos, Pedras de Forja)
+    # têm sellValue > 0. Com preço 0, o item precisa de sellValue -1 (= não vende), igual aos que aparecem.
+    unsell = [i for i in goods_ids if goods.get(i, "sellValue") != "-1"]
+    for i in unsell:
+        goods.set(i, "sellValue", -1)
+    log(f"loja: {len(unsell)} itens ficaram sem valor de venda para aparecerem na loja de preço 0")
 
     entries = goods_ids + [t[0] for t in TOKENS]
     for lo, hi in SHOP_RANGES:
