@@ -258,6 +258,19 @@ def main():
     w = World(play_mode=1, area=12); w.flags |= {br.F_EXPEDITION, br.F_DAY3}
     run(w, ev[br.EV_ARRIVE]); check(w.msgs == [br.MSG_NORMAL_HINT], f"dica normal {w.msgs}")
     run(w, ev[br.EV_ARRIVE]); check(w.msgs == [br.MSG_NORMAL_HINT], "dica repetiu")
+    # 3b) modo normal: cada derrota conta uma tentativa, mostrada ao voltar
+    w = World(play_mode=0, area=19); w.flags |= {br.F_EXPEDITION, br.F_DAY3, br.F_HINT_SHOWN}
+    for n in range(1, br.ATTEMPT[1] + 3):
+        w.area = 19; w.flags.add(br.F_WIPE); w.msgs = []
+        run(w, ev[br.EV_WIPE]); w.area = 12; w.msgs = []
+        run(w, ev[br.EV_ARRIVE])
+        k = min(n, br.ATTEMPT[1])
+        check(w.msgs == [br.MSG_ATTEMPT + k], f"tentativa {n}: {w.msgs}")
+        check(texts[br.MSG_ATTEMPT + k].endswith(str(k + 1) + ("+" if k == br.ATTEMPT[1] else "")), "texto tentativa")
+        n_cases += 1
+    w = World(); w.flags |= set(range(br.ATTEMPT[0] + 1, br.ATTEMPT[0] + 6))
+    run(w, ev[br.EV_ARRIVE]); check(not (w.flags & set(range(7540, 7560))), "hub não zerou tentativas")
+    check(all(texts[br.MSG_VICTORY + m].startswith("MARCO") for m in br.MILESTONES), "marcos")
     # hub: limpa as flags de sessão
     w = World(); w.flags |= set(range(7592, 7600))
     run(w, ev[br.EV_ARRIVE]); check(not (w.flags & set(range(7592, 7600))), "hub não limpou")

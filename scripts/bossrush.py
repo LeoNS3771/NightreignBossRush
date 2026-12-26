@@ -55,6 +55,8 @@ F_TMP = 7597                 # auxiliar (mensagens / novo recorde)
 F_HINT_SHOWN = 7598          # dica do modo normal já mostrada nesta partida
 F_NEW_RECORD = 7599          # a vitória desta arena bateu o recorde
 SESSION_FLAGS = (7592, 7599)
+ATTEMPT = (7539, 20)         # 7540..7559 (sessão): derrotas nesta partida no modo normal -> "Tentativa N"
+SESSION_RANGES = [SESSION_FLAGS, (ATTEMPT[0] + 1, ATTEMPT[0] + ATTEMPT[1])]
 
 # --- dados permanentes (save) em "termômetro": valor N = flags base+1 .. base+N ligadas ---
 # (base, máximo). Bloco 0-999: o mesmo dos desbloqueios permanentes do jogo (110-181), que vai para o save.
@@ -99,6 +101,8 @@ MSG_FINAL = 7920500          # + n  "Sequência encerrada: n"
 MSG_DRAWN = 7920600          # + b  "Senhor da Noite sorteado: <nome>" (b = enum Target Boss 0-9)
 MSG_BOSS_WINS = 7920700      # + n  "Vitórias contra ele: n"
 MSG_LOSSES = 7920800         # + n  "Derrotas: n"
+MSG_ATTEMPT = 7920900        # + n  "Tentativa n+1" (n = derrotas nesta partida, modo normal)
+MILESTONES = (5, 10, 20, 30, 50, 70)   # sequências com mensagem especial
 BOSS_NAME_IDS = [131060 + b for b in range(10)]   # CL_MenuText(_dlc01): nomes dos Senhores da Noite
 
 TEXTS = {
@@ -118,6 +122,8 @@ TEXTS = {
         "drawn": "Senhor da Noite sorteado: {name}",
         "bosswins": "Vitórias contra ele: {n}",
         "losses": "Derrotas no Boss Rush: {n}",
+        "attempt": "Tentativa {n}",
+        "milestone": "MARCO! {n} vitórias seguidas!",
     },
     "engus": {
         MSG_TITLE: "BOSS RUSH: win to extend your streak",
@@ -135,6 +141,8 @@ TEXTS = {
         "drawn": "Nightlord drawn: {name}",
         "bosswins": "Wins against it: {n}",
         "losses": "Boss Rush defeats: {n}",
+        "attempt": "Attempt {n}",
+        "milestone": "MILESTONE! {n} wins in a row!",
     },
 }
 # chave do texto -> (id base, máximo do contador mostrado)
@@ -150,6 +158,11 @@ def message_table(lang, boss_names=None):
     for key, (base, cap) in NUMBERED.items():
         for n in range(cap + 1):
             out[base + n] = t[key].format(n=f"{n}+" if n == cap else n)
+    for n in MILESTONES:                               # a mensagem de vitória vira "MARCO!" nesses valores
+        out[MSG_VICTORY + n] = t["milestone"].format(n=n)
+    cap = ATTEMPT[1]
+    for n in range(cap + 1):                           # n derrotas -> tentativa n+1
+        out[MSG_ATTEMPT + n] = t["attempt"].format(n=f"{n + 1}+" if n == cap else n + 1)
     for b in range(10):
         name = (boss_names or {}).get(b) or f"#{b}"
         out[MSG_DRAWN + b] = t["drawn"].format(name=name)
@@ -210,9 +223,9 @@ def play_mode_gate(boss_rush, group=1):
 def hub_reset():
     """No hub (sem expedição) limpa as flags de sessão do mod e termina (o jogo também zera as 75xx
     ao começar a expedição; isto é só garantia, como já fazem os frascos/teleporte do mod)."""
-    return [skip_if_flag(2, 1, F_EXPEDITION),
-            batch(SESSION_FLAGS[0], SESSION_FLAGS[1], 0),
-            end()]
+    return ([skip_if_flag(len(SESSION_RANGES) + 1, 1, F_EXPEDITION)]
+            + [batch(lo, hi, 0) for lo, hi in SESSION_RANGES]
+            + [end()])
 
 
 # ---------------- termômetro (valores permanentes) ----------------
@@ -273,7 +286,9 @@ def arrive_event(show_stats, normal_hint):
         ins += thermo_show(LOSSES, MSG_LOSSES)
     ins += [end(), I(1014, 1)]
     if normal_hint:
-        ins += [end_if_flag(1, F_HINT_SHOWN), sf(F_HINT_SHOWN, 1), msg(MSG_NORMAL_HINT)]
+        # 1ª chegada: dica; depois de cada derrota (volta à graça): "Tentativa N"
+        ins += [skip_if_flag(3, 1, F_HINT_SHOWN), sf(F_HINT_SHOWN, 1), msg(MSG_NORMAL_HINT), end()]
+        ins += [end_if_flag(0, ATTEMPT[0] + 1)] + thermo_show(ATTEMPT, MSG_ATTEMPT)
     ins.append(end())
     return ins
 
@@ -391,6 +406,7 @@ def wipe_event():
         wait(1.5),
     ]
     ins += [nf(f, 0) for f in clear] + [sf(f, 0) for f in clear]
+    ins += thermo_increment(ATTEMPT)
     ins += [I(2004, 15, e, 0) for e in (PLAYER, 10002, 10003, 10004)]   # 1180 deixa os outros invencíveis
     ins += [I(2004, 21, e, 102140) for e in (PLAYER, ALL_PLAYERS, 10002, 10003, 10004)]   # efeito da derrota (1180/1181)
     ins += [I(2004, 12, PLAYER, 0), I(2004, 47), I(2004, 87),
