@@ -1,5 +1,5 @@
 ﻿=====================================================================
-  NIGHTREIGN BOSS RUSH  v1.15
+  NIGHTREIGN BOSS RUSH  v2.0
   Mod para ELDEN RING NIGHTREIGN: pule direto para o boss final, solo ou em coop.
 =====================================================================
 
@@ -15,8 +15,30 @@ O QUE O MOD FAZ
   consumíveis e Pedras de Forja, à vontade. A arma comprada vai direto para o seu equipamento
   (espaço vazio, ou o jogo pergunta qual arma trocar), para cada jogador, também no coop.
   Os vendedores do mapa no dia 1 também vendem tudo de graça.
+- MODO NORMAL (boss escolhido no menu): se o grupo todo cair na luta contra o boss final, ninguém
+  vai para a tela de resultado: todos revivem e voltam para a graça antes da porta, o boss
+  recomeça com a vida cheia e aparece "Tentativa N". Tente quantas vezes quiser.
+- MODO BOSS RUSH = o modo "PROFUNDEZAS DA NOITE" (veja abaixo).
 - O mod não altera nenhum arquivo do jogo. Ele só é carregado quando você abre
   o jogo pelo perfil do mod. Abrindo pelo jeito normal, o jogo fica original.
+
+
+BOSS RUSH (modo Profundezas da Noite)
+-------------------------------------
+Escolha o modo Profundezas da Noite e comece a expedição. Não tem partida normal: você vai direto
+para a graça do dia 3, e o Senhor da Noite é SORTEADO (todos com a mesma chance).
+- Ao chegar na graça aparecem: o boss sorteado, quantas vezes você já o venceu, a sua SEQUÊNCIA
+  de vitórias, o seu RECORDE, o total de vitórias e de derrotas no Boss Rush.
+- VITÓRIA: a sequência sobe ("Vitória! Sequência: N"; "NOVO RECORDE!" quando passa o recorde;
+  "MARCO!" em 5, 10, 20, 30, 50 e 70 seguidas).
+  Se o boss era Gladius, Adel, Gnoster, Maris, Libra, Fulghor ou Caligo, o próximo boss vem
+  automaticamente: uns 15 segundos depois, todos são curados e levados para lutar contra o
+  HEOLSTOR, o Lorde da Noite, na mesma partida. Vencer o Heolstor conta mais uma vitória.
+  Depois disso (ou se o sorteado já era o Heolstor ou um boss da DLC) vem o resultado normal do jogo.
+- DERROTA: "Sequência encerrada: N", a sequência volta a zero e o jogo segue para o resultado e o menu.
+- O histórico fica guardado no seu save (cada jogador tem o seu, também no coop; no Seamless ele
+  fica no save do Seamless).
+- As mensagens novas aparecem com o jogo em português ou inglês. Em outros idiomas elas ficam em branco.
 
 
 O QUE VOCÊ PRECISA
@@ -124,10 +146,12 @@ Nenhum arquivo do jogo foi modificado.
 
 VERSÃO
 ------
-Nightreign Boss Rush v1.15 (25/12/2026)
-Código da versão: c67f6c45c6fe1e27
+Nightreign Boss Rush v2.0 (26/12/2026)
+Código da versão: 12db57411ede1c80
 (Todos do grupo devem ter o mesmo código. Ele também aparece no arquivo versao.txt.)
 
+v2.0: BOSS RUSH no modo Profundezas da Noite (boss sorteado, sequência, recorde, histórico no save,
+      Heolstor em seguida); no modo normal a derrota volta para a graça do dia 3 ("Tentativa N").
 v1.15: armas vendidas direto na loja (sem ficha e sem recompensa no chão); funciona para todos no coop.
 v1.14: talismãs na loja; no coop, cada jogador solta a própria recompensa da ficha.
 v1.13: a loja mostra todos os itens (Fragmentos de Luz Estelar, bolus, comidas, dardos, sebos, Pedras de Forja); o "Comprar" não segue mais o jogador; uma ficha por vez.
