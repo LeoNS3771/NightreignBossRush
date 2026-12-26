@@ -29,8 +29,8 @@ def extract_msgs(game_dir):
     entries = read_bhd5(rsa_decrypt_file(bhd.read_bytes(), keys["Data0"].replace("\\n", "\n")))
     n_ok = 0
     with open(bhd.with_suffix(".bdt"), "rb") as fh:
-        for lang in LANGS:
-            name = f"/msg/{lang}/item_dlc01.msgbnd.dcx"
+        for lang, base in [(l, b) for l in LANGS for b in ("item_dlc01", "menu_dlc01")]:
+            name = f"/msg/{lang}/{base}.msgbnd.dcx"
             h = path_hash(name)
             if h not in entries:
                 print("não encontrado:", name)
@@ -48,8 +48,8 @@ def extract_msgs(game_dir):
                 data = data[:unpadded]
             out = MSG / lang
             out.mkdir(parents=True, exist_ok=True)
-            (out / "item_dlc01.msgbnd.dcx").write_bytes(bytes(data))   # original (modelo do DCX)
-            (out / "item_dlc01.msgbnd").write_bytes(dcx.decompress(bytes(data)))
+            (out / f"{base}.msgbnd.dcx").write_bytes(bytes(data))   # original (modelo do DCX)
+            (out / f"{base}.msgbnd").write_bytes(dcx.decompress(bytes(data)))
             n_ok += 1
     return n_ok
 

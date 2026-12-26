@@ -215,7 +215,21 @@ def apply_config(cfg):
         import shop
         shop.build_shop(load("ShopLineupParam"), CLEAN, log, load, ROOT / "work" / "msg")
 
+    # ---- v2.0 Boss Rush: sorteio uniforme dos Senhores da Noite no Profundezas da Noite ----
+    br = bossrush_opts(cfg)
+    if br["modo"] and br["sorteio"]:
+        import bossrush
+        bossrush.uniform_lottery(load("NightBossMenuParam"), log)
+
     return edited
+
+
+def bossrush_opts(cfg):
+    """Opções da seção [bossrush] (v2.0)."""
+    g = lambda k, d: yes(cfg.get("bossrush", k, fallback=d))
+    return {"modo": g("modo_profundezas", "nao"), "heolstor": g("heolstor_depois", "sim"),
+            "sorteio": g("sorteio_uniforme", "sim"), "derrota_graca": g("derrota_volta_graca", "nao"),
+            "zerar": g("zerar_historico", "nao")}
 
 
 def build(verify=False, config_path=None, out_dir=None):
@@ -319,6 +333,9 @@ def build_events(cfg, edited):
     add_new_events(cfg, mod_dir)
     import shop
     shop.build_msgs(ROOT / "work" / "msg", mod_dir, log)
+    import bossrush
+    if bossrush.new_events(bossrush_opts(cfg)):
+        build_bossrush_msgs(mod_dir)
 
     game = cfg.get("jogo", "pasta", fallback=r"D:\Users\polen\Documents\games\ELDEN RING NIGHTREIGN")
     nrsc = Path(game) / "SeamlessCoop" / "nrsc.dll"
@@ -390,6 +407,32 @@ def day3_portals():
     return sorted(out.items())
 
 
+def build_bossrush_msgs(mod_dir):
+    """Grava msg/<idioma>/menu_dlc01.msgbnd.dcx com as mensagens do Boss Rush (EventTextForMap_dlc01)."""
+    import dcx, msgedit, bossrush
+    for lang in ("porbr", "engus"):
+        src = ROOT / "work" / "msg" / lang
+        raw = (src / "menu_dlc01.msgbnd").read_bytes()
+        template = (src / "menu_dlc01.msgbnd.dcx").read_bytes()
+        msgedit.selftest(raw)
+        files = msgedit.bnd4_files(raw)
+        name = "EventTextForMap_dlc01.fmg"
+        table = msgedit.read_fmg_full(files[name])
+        new = bossrush.message_table(lang)
+        clash = [k for k in new if k in table]
+        if clash:
+            raise ValueError(f"textos do boss rush: ids já usados em {lang}: {clash[:5]}")
+        table.update(new)
+        out = msgedit.repack_bnd4(raw, {name: msgedit.write_fmg(table, files[name])})
+        back = msgedit.read_fmg_full(msgedit.bnd4_files(out)[name])
+        if any(back.get(k) != v for k, v in new.items()):
+            raise RuntimeError(f"textos do boss rush: releitura de {lang} não confere")
+        dst = mod_dir / "msg" / lang / "menu_dlc01.msgbnd.dcx"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(dcx.compress(out, template))
+        log(f"textos {lang}: {len(new)} mensagens do boss rush")
+
+
 def add_new_events(cfg, mod_dir):
     """Etapa 3: frascos, teleporte para o boss e buffs, como eventos novos no common.emevd."""
     import dcx, emevd, emevd_write, emevd_features, catalog
@@ -425,9 +468,11 @@ def add_new_events(cfg, mod_dir):
     buffs += [(s, "SpEffect direto") for s in _id_list(cfg, "buffs", "speffects")]
     seen = set()
     buffs = [b for b in buffs if not (b[0] in seen or seen.add(b[0]))]
-    import shop
+    import shop, bossrush
     tokens = list(shop.TOKENS)
-    if not (extra or warp or buffs or final is not None or tokens):
+    br = bossrush_opts(cfg)
+    br_events = bossrush.new_events(br)
+    if not (extra or warp or buffs or final is not None or tokens or br_events):
         return
 
     target = mod_dir / "event" / "common.emevd.dcx"
@@ -438,6 +483,22 @@ def add_new_events(cfg, mod_dir):
     before = {e.id: [list(i) for i in e.instrs] for e in model.events}
     lines = []
     n, n_inits = emevd_features.add_features(model, extra, warp, buffs, lines.append, final, tokens)
+    # v2.0 Boss Rush: eventos novos + derrota do 1180/1181 desviada (modo normal)
+    patched = {}
+    for eid, instrs in br_events:
+        if model.event(eid) is not None:
+            raise RuntimeError(f"evento {eid} já existe no common.emevd")
+        ev = emevd_write.Ev(eid)
+        ev.instrs = instrs
+        model.events.append(ev)
+        model.event(0).instrs.append(emevd_features.init_event(eid))
+        lines.append(f"boss rush: evento {eid} ({len(instrs)} instruções)")
+    n += len(br_events)
+    n_inits += len(br_events)
+    if br["derrota_graca"]:
+        for eid in bossrush.patch_defeat(model):
+            patched[eid] = (bossrush.DEFEAT_SITES[eid] + 1, len(bossrush.defeat_patch()))
+            lines.append(f"boss rush: evento original {eid} desvia a derrota no modo normal (volta à graça)")
     new_raw = model.build()
 
     # Conferência: eventos originais intactos; o evento 0 só ganhou INITs no fim.
@@ -449,6 +510,10 @@ def add_new_events(cfg, mod_dir):
             if e.id == 0:
                 if cur[:len(old)] != old or len(cur) != len(old) + n_inits:
                     raise RuntimeError("evento 0 alterado além dos INITs novos")
+            elif e.id in patched:
+                at, cnt = patched[e.id]
+                if cur[:at] != old[:at] or cur[at + cnt:] != old[at:] or len(cur) != len(old) + cnt:
+                    raise RuntimeError(f"evento original {e.id} mudou além do trecho inserido")
             elif cur != old:
                 raise RuntimeError(f"evento original {e.id} mudou")
     if len(check.events) != len(before) + n:
@@ -457,11 +522,39 @@ def add_new_events(cfg, mod_dir):
 
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(dcx.compress(new_raw, data))
+    if br["modo"] and br["heolstor"]:
+        lines.append(patch_map_m19(mod_dir))
     for l in lines:
         log(l)
     with open(OUT / "alteracoes.txt", "a", encoding="utf-8") as fh:
         fh.write(f"== Eventos novos no common.emevd ({n})\n")
         fh.writelines("  " + l + "\n" for l in lines)
+
+
+def patch_map_m19(mod_dir):
+    """Boss Rush + Heolstor: o 19002590 do m19 não liga 7000 (resultado) enquanto o encadeamento roda."""
+    import dcx, emevd, emevd_write, bossrush
+    target = mod_dir / "event" / "m19_00_00_00.emevd.dcx"
+    src = target if target.exists() else ROOT / "work" / "gamefiles" / "event" / "m19_00_00_00.emevd.dcx"
+    data = src.read_bytes()
+    raw = dcx.decompress(data)
+    model = emevd_write.Model(raw)
+    before = {e.id: [list(i) for i in e.instrs] for e in model.events}
+    bossrush.patch_m19_victory(model)
+    new_raw = model.build()
+    check = emevd_write.Model(new_raw)
+    for e in check.events:
+        cur = [list(i) for i in e.instrs]
+        if e.id == 19002590:
+            if cur[:-2] != before[e.id][:-1] or cur[-1] != before[e.id][-1] or len(cur) != len(before[e.id]) + 1:
+                raise RuntimeError("19002590 mudou além da linha inserida")
+        elif cur != before[e.id]:
+            raise RuntimeError(f"m19: evento {e.id} mudou")
+    emevd.Emevd(new_raw)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(dcx.compress(new_raw, data))
+    return "boss rush: m19 19002590 não encerra a partida durante o encadeamento para o Heolstor"
+
 
 
 def verify_build(edited):
