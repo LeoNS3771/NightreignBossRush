@@ -57,15 +57,17 @@ F_NEW_RECORD = 7599          # a vitória desta arena bateu o recorde
 SESSION_FLAGS = (7592, 7599)
 
 # --- dados permanentes (save) em "termômetro": valor N = flags base+1 .. base+N ligadas ---
-MAXV = 99
-STREAK = 300                 # 301..399 sequência atual
-BEST = 400                   # 401..499 recorde
-WINS = 700                   # 701..799 vitórias totais no Boss Rush
-LOSSES = 282                 # Event Value 16 bits (282..297): derrotas no Boss Rush
-BOSS_KILLS = 222             # Event Value 6 bits por boss (222 + 6*b), b = 0..9 (enum Target Boss)
-BOSS_BITS = 6
-PERSIST_RANGES = [(STREAK + 1, STREAK + MAXV), (BEST + 1, BEST + MAXV), (WINS + 1, WINS + MAXV),
-                  (LOSSES, LOSSES + 15), (BOSS_KILLS, BOSS_KILLS + 10 * BOSS_BITS - 1)]
+# (base, máximo). Bloco 0-999: o mesmo dos desbloqueios permanentes do jogo (110-181), que vai para o save.
+# Faixas escolhidas onde o número não aparece em NENHUM evento, param ou diálogo do jogo (nem como
+# outra coisa que não flag): ver scan em work/used_flags_low.json.
+STREAK = (630, 70)           # 631..700 sequência atual
+BEST = (810, 70)             # 811..880 recorde (mesmo máximo da sequência)
+WINS = (702, 98)             # 703..800 vitórias no Boss Rush
+LOSSES = (902, 48)           # 903..950 derrotas no Boss Rush
+BOSS_WINS = [(184, 9), (416, 9), (484, 9), (256, 9), (283, 9),      # vitórias por Senhor da Noite
+             (880, 9), (889, 9), (964, 9), (973, 9), (982, 9)]      # (índice = enum Target Boss 0-9)
+COUNTERS = [STREAK, BEST, WINS, LOSSES] + BOSS_WINS
+PERSIST_RANGES = [(b + 1, b + c) for b, c in COUNTERS]
 
 # --- eventos novos (common.emevd; 1965-1989 livres) ---
 EV_ARRIVE = 1970
@@ -86,14 +88,18 @@ MSG_TITLE = 7920000
 MSG_NEXT_HEOLSTOR = 7920001
 MSG_NEW_RECORD = 7920002
 MSG_WIPE = 7920003
-MSG_STREAK_OVER = 7920004
+MSG_STREAK_OVER = 7920004      # (não usado desde que a derrota mostra "Sequência encerrada: N")
 MSG_NORMAL_HINT = 7920005
 MSG_STATS_RESET = 7920006
 MSG_STREAK = 7920100         # + n  "Sequência atual: n"
 MSG_BEST = 7920200           # + n  "Recorde: n"
 MSG_WINS = 7920300           # + n  "Vitórias no Boss Rush: n"
 MSG_VICTORY = 7920400        # + n  "Vitória! Sequência: n"
-MSG_FINAL = 7920500          # + n  "Sequência final: n"
+MSG_FINAL = 7920500          # + n  "Sequência encerrada: n"
+MSG_DRAWN = 7920600          # + b  "Senhor da Noite sorteado: <nome>" (b = enum Target Boss 0-9)
+MSG_BOSS_WINS = 7920700      # + n  "Vitórias contra ele: n"
+MSG_LOSSES = 7920800         # + n  "Derrotas: n"
+BOSS_NAME_IDS = [131060 + b for b in range(10)]   # CL_MenuText(_dlc01): nomes dos Senhores da Noite
 
 TEXTS = {
     "porbr": {
@@ -108,7 +114,10 @@ TEXTS = {
         "best": "Recorde: {n}",
         "wins": "Vitórias no Boss Rush: {n}",
         "victory": "Vitória! Sequência: {n}",
-        "final": "Sequência final: {n}",
+        "final": "Sequência encerrada: {n}",
+        "drawn": "Senhor da Noite sorteado: {name}",
+        "bosswins": "Vitórias contra ele: {n}",
+        "losses": "Derrotas no Boss Rush: {n}",
     },
     "engus": {
         MSG_TITLE: "BOSS RUSH: win to extend your streak",
@@ -122,20 +131,40 @@ TEXTS = {
         "best": "Best streak: {n}",
         "wins": "Boss Rush wins: {n}",
         "victory": "Victory! Streak: {n}",
-        "final": "Final streak: {n}",
+        "final": "Streak over: {n}",
+        "drawn": "Nightlord drawn: {name}",
+        "bosswins": "Wins against it: {n}",
+        "losses": "Boss Rush defeats: {n}",
     },
 }
-NUMBERED = {"streak": MSG_STREAK, "best": MSG_BEST, "wins": MSG_WINS, "victory": MSG_VICTORY, "final": MSG_FINAL}
+# chave do texto -> (id base, máximo do contador mostrado)
+NUMBERED = {"streak": (MSG_STREAK, STREAK[1]), "best": (MSG_BEST, BEST[1]), "wins": (MSG_WINS, WINS[1]),
+            "victory": (MSG_VICTORY, STREAK[1]), "final": (MSG_FINAL, STREAK[1]),
+            "bosswins": (MSG_BOSS_WINS, BOSS_WINS[0][1]), "losses": (MSG_LOSSES, LOSSES[1])}
 
 
-def message_table(lang):
-    """{id: texto} de todas as mensagens novas de um idioma."""
+def message_table(lang, boss_names=None):
+    """{id: texto} de todas as mensagens novas de um idioma. boss_names: {b: nome} (textos do jogo)."""
     t = TEXTS[lang]
     out = {k: v for k, v in t.items() if isinstance(k, int)}
-    for key, base in NUMBERED.items():
-        for n in range(MAXV + 1):
-            out[base + n] = t[key].format(n=f"{n}+" if n == MAXV else n)
+    for key, (base, cap) in NUMBERED.items():
+        for n in range(cap + 1):
+            out[base + n] = t[key].format(n=f"{n}+" if n == cap else n)
+    for b in range(10):
+        name = (boss_names or {}).get(b) or f"#{b}"
+        out[MSG_DRAWN + b] = t["drawn"].format(name=name)
     return out
+
+
+def drawn_boss_message(gap):
+    """Mostra o nome do boss alvo da partida (1003[252] GOTO IF Targeting Boss, como o m12 do jogo) e
+    quantas vezes ele já foi vencido. Usa os rótulos 10-20."""
+    L0, L_DONE = 10, 20
+    ins = [I(1003, 252, L0 + b, b) for b in range(10)] + [I(1000, 103, L_DONE)]
+    for b in range(10):
+        ins += [I(1014, L0 + b), msg(MSG_DRAWN + b), wait(gap)]
+        ins += thermo_show(BOSS_WINS[b], MSG_BOSS_WINS) + [wait(gap), I(1000, 103, L_DONE)]
+    return ins + [I(1014, L_DONE)]
 
 
 # ---------------- instruções auxiliares ----------------
@@ -187,21 +216,25 @@ def hub_reset():
 
 
 # ---------------- termômetro (valores permanentes) ----------------
-def thermo_increment(base):
-    """valor += 1 (no máximo MAXV). De cima para baixo: liga base+k se base+k-1 estava ligada; por fim liga base+1.
+def thermo_increment(counter):
+    """valor += 1 (até o máximo). De cima para baixo: liga base+k se base+k-1 estava ligada; por fim liga base+1.
     Cada passo só lê flags abaixo das que já mudaram, então o resultado é exatamente valor+1."""
+    base, cap = counter
     ins = []
-    for k in range(MAXV, 1, -1):
+    for k in range(cap, 1, -1):
         ins += [skip_if_flag(1, 0, base + k - 1), sf(base + k, 1)]
     ins.append(sf(base + 1, 1))
     return ins
 
 
-def thermo_raise_to(dst, src, new_record_flag=None):
+def thermo_raise_to(dst_counter, src_counter, new_record_flag=None):
     """dst = max(dst, src). Liga dst+k para todo k com src+k ligada. Se alguma estava desligada (recorde
     batido), liga new_record_flag."""
+    dst, cap = dst_counter
+    src, scap = src_counter
+    assert cap >= scap
     ins = []
-    for k in range(1, MAXV + 1):
+    for k in range(1, scap + 1):
         if new_record_flag is None:
             ins += [skip_if_flag(1, 0, src + k), sf(dst + k, 1)]
         else:
@@ -210,10 +243,11 @@ def thermo_raise_to(dst, src, new_record_flag=None):
     return ins
 
 
-def thermo_show(base, msg_base):
+def thermo_show(counter, msg_base):
     """Mostra a mensagem msg_base+N (N = valor atual). Usa F_TMP como "já mostrou"."""
+    base, cap = counter
     ins = [sf(F_TMP, 0)]
-    for k in range(MAXV, 0, -1):
+    for k in range(cap, 0, -1):
         ins += [skip_if_flag(3, 0, base + k), skip_if_flag(2, 1, F_TMP), msg(msg_base + k), sf(F_TMP, 1)]
     ins += [skip_if_flag(1, 1, F_TMP), msg(msg_base + 0)]
     return ins
@@ -230,10 +264,13 @@ def arrive_event(show_stats, normal_hint):
         I(1000, 101, 1, 0, 1),                         # não é Boss Rush -> rótulo 1 (modo normal)
     ]
     if show_stats:
-        ins += [msg(MSG_TITLE), wait(4.5)]
-        ins += thermo_show(STREAK, MSG_STREAK) + [wait(4.5)]
-        ins += thermo_show(BEST, MSG_BEST) + [wait(4.5)]
-        ins += thermo_show(WINS, MSG_WINS)
+        gap = 3.5
+        ins += [msg(MSG_TITLE), wait(gap)]
+        ins += drawn_boss_message(gap)
+        ins += thermo_show(STREAK, MSG_STREAK) + [wait(gap)]
+        ins += thermo_show(BEST, MSG_BEST) + [wait(gap)]
+        ins += thermo_show(WINS, MSG_WINS) + [wait(gap)]
+        ins += thermo_show(LOSSES, MSG_LOSSES)
     ins += [end(), I(1014, 1)]
     if normal_hint:
         ins += [end_if_flag(1, F_HINT_SHOWN), sf(F_HINT_SHOWN, 1), msg(MSG_NORMAL_HINT)]
@@ -242,24 +279,27 @@ def arrive_event(show_stats, normal_hint):
 
 
 def _boss_kill_counter():
-    """Conta a vitória para o boss certo (Event Value por boss). m18 = Heolstor (7); senão o boss alvo."""
-    L_DONE = 20
-    ins = [I(1003, 7, 2, 0, 18, 0, 0, 0),              # NÃO está no m18 -> pula 2
-           I(2003, 127, BOSS_KILLS + 7 * BOSS_BITS, BOSS_BITS, 63),
-           I(1000, 103, L_DONE)]
+    """Conta a vitória para o boss certo. m18 = Heolstor (7, também quando veio pelo encadeamento);
+    senão o boss alvo da partida."""
+    L_HEOL, L_DONE = 7, 20
+    ins = [I(1003, 7, 1, 0, 18, 0, 0, 0),              # NÃO está no m18 -> pula 1
+           I(1000, 103, L_HEOL)]
     for b in range(10):
         ins.append(I(1003, 252, b, b))                  # GOTO rótulo b se o boss alvo = b
     ins.append(I(1000, 103, L_DONE))
     for b in range(10):
-        ins += [I(1014, b), I(2003, 127, BOSS_KILLS + b * BOSS_BITS, BOSS_BITS, 63), I(1000, 103, L_DONE)]
+        ins += [I(1014, b)] + thermo_increment(BOSS_WINS[b]) + [I(1000, 103, L_DONE)]
     ins.append(I(1014, L_DONE))
     return ins
 
 
 def win_event():
+    # espera "venceu" E "ainda não contou"; no fim reinicia (END tipo 1) e volta a esperar:
+    # depois do encadeamento o F_WIN_COUNTED é desligado e a vitória no Heolstor conta de novo
     ins = hub_reset() + play_mode_gate(True) + [
-        end_if_flag(1, F_WIN_COUNTED),
-        I(3, 0, 0, 1, 0, F_VICTORY),
+        I(3, 0, 1, 0, 0, F_WIN_COUNTED),
+        I(3, 0, 1, 1, 0, F_VICTORY),
+        I(0, 0, 0, 1, 1),
         sf(F_WIN_COUNTED, 1),
         sf(F_NEW_RECORD, 0),
     ]
@@ -269,20 +309,22 @@ def win_event():
     ins += _boss_kill_counter()
     ins += [I(2000, 5, 0), wait(6.0)]                  # Save Request (como o 1180 do jogo), espera o texto do jogo
     ins += thermo_show(STREAK, MSG_VICTORY)
-    ins += [wait(4.5), skip_if_flag(1, 0, F_NEW_RECORD), msg(MSG_NEW_RECORD), end()]
+    ins += [wait(4.5), skip_if_flag(1, 0, F_NEW_RECORD), msg(MSG_NEW_RECORD), end(1)]
     return ins
 
 
 def loss_event():
     ins = hub_reset() + play_mode_gate(True) + [
-        end_if_flag(1, F_LOSS_COUNTED),
-        I(3, 0, 0, 1, 0, F_DEFEAT),
+        I(3, 0, 1, 0, 0, F_LOSS_COUNTED),
+        I(3, 0, 1, 1, 0, F_DEFEAT),
+        I(0, 0, 0, 1, 1),
         sf(F_LOSS_COUNTED, 1),
-        I(2003, 127, LOSSES, 16, 65535),
-        batch(STREAK + 1, STREAK + MAXV, 0),           # sequência volta a 0 (o recorde já foi salvo na vitória)
-        I(2000, 5, 0),                                  # Save Request antes do resultado (7001 em 5 s)
-        msg(MSG_STREAK_OVER),
     ]
+    ins += thermo_show(STREAK, MSG_FINAL)              # "Sequência encerrada: N" (o jogo liga 7001 em 5 s)
+    ins += thermo_increment(LOSSES)
+    ins += [batch(STREAK[0] + 1, STREAK[0] + STREAK[1], 0),   # sequência volta a 0 (o recorde já foi salvo na vitória)
+            I(2000, 5, 0),                              # Save Request antes do resultado
+            end(1)]
     return ins
 
 
@@ -298,7 +340,7 @@ def chain_event():
         nf(F_CHAIN, 1),                                 # o 19002590 (modificado) não liga 7000
         sf(F_CHAIN, 1),
         sf(F_CHAIN_DONE, 1),
-        wait(11.0),                                     # deixa as mensagens de vitória aparecerem
+        wait(12.5),                                     # depois das mensagens de vitória (6 s) e de recorde (10,5 s)
         msg(MSG_NEXT_HEOLSTOR),
         wait(3.0),
         I(2004, 77, 1.0, 1.0, 1, 0.0),                 # Fade to Black
@@ -342,29 +384,30 @@ def wipe_event():
              F_DOOR_OPEN, F_DOOR, F_DEFEAT_LOCK, F_WIPE]
     ins = hub_reset() + play_mode_gate(False) + [
         I(3, 0, 0, 1, 0, F_WIPE),
-        wait(3.0),                                      # animação de queda
-        I(2004, 8, PLAYER, 540150),                     # revive
-        wait(1.5),
+        I(2004, 8, PLAYER, 540150),                     # revive (o 1180/1181 usam no jogador caído, SpEffect 540157)
+        wait(1.0),
         msg(MSG_WIPE),
         I(2004, 77, 1.0, 1.0, 1, 0.0),
         wait(1.5),
     ]
     ins += [nf(f, 0) for f in clear] + [sf(f, 0) for f in clear]
     ins += [I(2004, 15, e, 0) for e in (PLAYER, 10002, 10003, 10004)]   # 1180 deixa os outros invencíveis
+    ins += [I(2004, 21, e, 102140) for e in (PLAYER, ALL_PLAYERS, 10002, 10003, 10004)]   # efeito da derrota (1180/1181)
     ins += [I(2004, 12, PLAYER, 0), I(2004, 47), I(2004, 87),
             I(1003, 105, L_SOLO, MP_SINGLE),
             I(2003, 93, 12, 0, 0, 0, GRACE_M12),
-            wait(5.0), end(),
+            wait(5.0), end(1),                          # reinicia: pronto para a próxima derrota
             I(1014, L_SOLO),
             I(2003, 14, 12, 0, 0, 0, GRACE_M12, 0),
-            wait(5.0), end()]
+            wait(5.0), end(1)]
     return ins
 
 
 def reset_stats_event():
     """[bossrush] zerar_historico = sim: zera tudo no hub (uma vez por carregamento)."""
     lo_hi = PERSIST_RANGES
-    return [end_if_flag(1, F_EXPEDITION)] + [batch(lo, hi, 0) for lo, hi in lo_hi] + [I(2000, 5, 0), end()]
+    return ([end_if_flag(1, F_EXPEDITION)] + [batch(lo, hi, 0) for lo, hi in lo_hi]
+            + [I(2000, 5, 0), wait(3.0), msg(MSG_STATS_RESET), end()])
 
 
 # ---------------- modificações nos eventos originais ----------------

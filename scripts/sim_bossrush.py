@@ -7,6 +7,7 @@ import struct, sys, random
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import emevd, bossrush as br
+ROOT_WORK = Path(__file__).resolve().parent.parent / "work"
 
 
 def args_of(ins):
@@ -33,15 +34,17 @@ class World:
         self.msgs, self.warps, self.other = [], [], []
 
     # valores em termômetro / event value
-    def thermo(self, base):
+    def thermo(self, counter):
+        base, cap = counter
         n = 0
-        while base + n + 1 in self.flags:
+        while n < cap and base + n + 1 in self.flags:
             n += 1
-        assert all(f not in self.flags for f in range(base + n + 1, base + br.MAXV + 1)), "termômetro quebrado"
+        assert all(f not in self.flags for f in range(base + n + 1, base + cap + 1)), "termômetro quebrado"
         return n
 
-    def set_thermo(self, base, n):
-        for k in range(1, br.MAXV + 1):
+    def set_thermo(self, counter, n):
+        base, cap = counter
+        for k in range(1, cap + 1):
             (self.flags.add if k <= n else self.flags.discard)(base + k)
 
     def value(self, base, bits):
@@ -188,44 +191,70 @@ def main():
         ev = dict(br.new_events({"modo": 1, "heolstor": 1, "derrota_graca": 1, "zerar": 1}))
     texts = br.message_table("porbr")
     n_cases = 0
+    SC, WC, LC, BC = br.STREAK[1], br.WINS[1], br.LOSSES[1], br.BOSS_WINS[0][1]
+    # as faixas permanentes não se sobrepõem e não tocam flags usadas pelo jogo
+    allf = [f for lo, hi in br.PERSIST_RANGES for f in range(lo, hi + 1)]
+    check(len(allf) == len(set(allf)), "faixas permanentes se sobrepõem")
+    used_file = ROOT_WORK / "used_flags_low.json"
+    if used_file.exists():
+        import json
+        clash = set(allf) & set(json.load(open(used_file)))
+        check(not clash, f"flags permanentes usadas pelo jogo: {sorted(clash)[:10]}")
+    check(all(0 < f < 1000 for f in allf), "fora do bloco 0-999")
     # 1) vitória: todos os pares (sequência, recorde) válidos
-    for s in range(0, br.MAXV + 1):
-        for b in sorted({s, min(s + 1, 99), min(s + 5, 99), 99}):
-            w = World(play_mode=2, area=19, target=s % 7)
+    for s in range(0, SC + 1):
+        for b in sorted({s, min(s + 1, SC), min(s + 5, SC), SC}):
+            t = s % 7
+            w = World(play_mode=2, area=19, target=t)
             w.flags |= {br.F_EXPEDITION, br.F_VICTORY}
             w.set_thermo(br.STREAK, s); w.set_thermo(br.BEST, b); w.set_thermo(br.WINS, s)
+            w.set_thermo(br.BOSS_WINS[t], min(s, BC))
             run(w, ev[br.EV_WIN])
-            ns = min(s + 1, 99)
+            ns = min(s + 1, SC)
             check(w.thermo(br.STREAK) == ns, f"sequência {s}->{w.thermo(br.STREAK)}")
             check(w.thermo(br.BEST) == max(b, ns), f"recorde {b},{ns}->{w.thermo(br.BEST)}")
-            check(w.thermo(br.WINS) == min(s + 1, 99), "vitórias")
+            check(w.thermo(br.WINS) == min(s + 1, WC), "vitórias")
             check(w.msgs[0] == br.MSG_VICTORY + ns, f"mensagem {w.msgs}")
             check((br.MSG_NEW_RECORD in w.msgs) == (ns > b), f"novo recorde s={s} b={b} {w.msgs}")
-            check(w.value(br.BOSS_KILLS + (s % 7) * 6, 6) == 1, "contagem por boss")
+            check(w.thermo(br.BOSS_WINS[t]) == min(s + 1, BC), "contagem por boss")
+            check(all(w.thermo(br.BOSS_WINS[o]) == 0 for o in range(10) if o != t), "contou boss errado")
             check(all(m in texts for m in w.msgs), "mensagem sem texto")
             # segunda execução na mesma arena: não conta de novo
-            before = set(w.flags); run(w, ev[br.EV_WIN]); check(w.flags == before, "contou duas vezes")
+            before = set(w.flags)
+            try:
+                run(w, ev[br.EV_WIN]); check(False, "não esperou")
+            except Blocked:
+                pass
+            check(w.flags == before, "contou duas vezes")
             n_cases += 1
     # Heolstor (m18) conta para o boss 7, qualquer que seja o alvo
     w = World(play_mode=2, area=18, target=2); w.flags |= {br.F_EXPEDITION, br.F_VICTORY}
-    run(w, ev[br.EV_WIN]); check(w.value(br.BOSS_KILLS + 7 * 6, 6) == 1 and w.value(br.BOSS_KILLS + 2 * 6, 6) == 0, "m18 -> boss 7")
+    run(w, ev[br.EV_WIN]); check(w.thermo(br.BOSS_WINS[7]) == 1 and w.thermo(br.BOSS_WINS[2]) == 0, "m18 -> boss 7")
     # modo normal: nada é contado
     w = World(play_mode=0, area=19); w.flags |= {br.F_EXPEDITION, br.F_VICTORY}
     run(w, ev[br.EV_WIN]); check(w.thermo(br.STREAK) == 0 and not w.msgs, "modo normal contou")
-    # 2) derrota
-    for s in (0, 1, 7, 99):
+    # 2) derrota: mostra a sequência final, zera, conta a derrota
+    for s, l in ((0, 0), (1, 3), (7, 47), (SC, LC)):
         w = World(play_mode=2, area=19); w.flags |= {br.F_EXPEDITION, br.F_DEFEAT}
-        w.set_thermo(br.STREAK, s); w.set_thermo(br.BEST, 50)
+        w.set_thermo(br.STREAK, s); w.set_thermo(br.BEST, 50); w.set_thermo(br.LOSSES, l)
         run(w, ev[br.EV_LOSS])
-        check(w.thermo(br.STREAK) == 0 and w.thermo(br.BEST) == 50 and w.value(br.LOSSES, 16) == 1, "derrota")
+        check(w.thermo(br.STREAK) == 0 and w.thermo(br.BEST) == 50 and w.thermo(br.LOSSES) == min(l + 1, LC), "derrota")
+        check(w.msgs == [br.MSG_FINAL + s], f"mensagem da derrota {w.msgs}")
         n_cases += 1
     # 3) chegada: mostra exatamente os valores
-    for s, b, v in [(0, 0, 0), (3, 7, 12), (99, 99, 99), (1, 1, 1)]:
-        w = World(play_mode=2, area=12); w.flags |= {br.F_EXPEDITION, br.F_DAY3}
+    for s, b, v, l, k, t in [(0, 0, 0, 0, 0, 0), (3, 7, 12, 4, 2, 3), (SC, SC, WC, LC, BC, 9), (1, 1, 1, 1, 1, 7)]:
+        w = World(play_mode=2, area=12, target=t); w.flags |= {br.F_EXPEDITION, br.F_DAY3}
         w.set_thermo(br.STREAK, s); w.set_thermo(br.BEST, b); w.set_thermo(br.WINS, v)
+        w.set_thermo(br.LOSSES, l); w.set_thermo(br.BOSS_WINS[t], k)
         run(w, ev[br.EV_ARRIVE])
-        check(w.msgs == [br.MSG_TITLE, br.MSG_STREAK + s, br.MSG_BEST + b, br.MSG_WINS + v], f"chegada {w.msgs}")
+        want = [br.MSG_TITLE, br.MSG_DRAWN + t, br.MSG_BOSS_WINS + k, br.MSG_STREAK + s, br.MSG_BEST + b,
+                br.MSG_WINS + v, br.MSG_LOSSES + l]
+        check(w.msgs == want, f"chegada {w.msgs}")
+        check(all(m in texts for m in w.msgs), "mensagem sem texto")
         n_cases += 1
+    for t in range(10):
+        w = World(play_mode=2, area=12, target=t); w.flags |= {br.F_EXPEDITION, br.F_DAY3}
+        run(w, ev[br.EV_ARRIVE]); check(w.msgs[1] == br.MSG_DRAWN + t, f"boss sorteado {t}: {w.msgs}")
     w = World(play_mode=1, area=12); w.flags |= {br.F_EXPEDITION, br.F_DAY3}
     run(w, ev[br.EV_ARRIVE]); check(w.msgs == [br.MSG_NORMAL_HINT], f"dica normal {w.msgs}")
     run(w, ev[br.EV_ARRIVE]); check(w.msgs == [br.MSG_NORMAL_HINT], "dica repetiu")
@@ -265,8 +294,10 @@ def main():
     # 7) zerar histórico (só no hub)
     if br.EV_RESET_STATS not in ev:
         ev[br.EV_RESET_STATS] = br.reset_stats_event()
-    w = World(); w.set_thermo(br.STREAK, 5); w.set_value(br.LOSSES, 16, 9)
-    run(w, ev[br.EV_RESET_STATS]); check(w.thermo(br.STREAK) == 0 and w.value(br.LOSSES, 16) == 0, "zerar")
+    w = World(); w.set_thermo(br.STREAK, 5); w.set_thermo(br.LOSSES, 9); w.set_thermo(br.BOSS_WINS[4], 3)
+    run(w, ev[br.EV_RESET_STATS])
+    check(w.thermo(br.STREAK) == 0 and w.thermo(br.LOSSES) == 0 and w.thermo(br.BOSS_WINS[4]) == 0, "zerar")
+    check(not (w.flags & set(allf)), "zerar deixou flags")
     w = World(); w.flags.add(br.F_EXPEDITION); w.set_thermo(br.STREAK, 5)
     run(w, ev[br.EV_RESET_STATS]); check(w.thermo(br.STREAK) == 5, "zerou durante a expedição")
     # 8) uma sequência longa aleatória de vitórias/derrotas contra um modelo simples
@@ -277,7 +308,7 @@ def main():
         w.flags -= set(range(7592, 7600)); w.flags.add(br.F_EXPEDITION); w.msgs = []
         if rnd.random() < 0.7:
             w.flags.add(br.F_VICTORY); w.flags.discard(br.F_DEFEAT); run(w, ev[br.EV_WIN])
-            s = min(s + 1, 99); b = max(b, s); v = min(v + 1, 99)
+            s = min(s + 1, SC); b = max(b, s); v = min(v + 1, WC)
         else:
             w.flags.add(br.F_DEFEAT); w.flags.discard(br.F_VICTORY); run(w, ev[br.EV_LOSS]); s = 0
         check((w.thermo(br.STREAK), w.thermo(br.BEST), w.thermo(br.WINS)) == (s, b, v), "modelo aleatório")

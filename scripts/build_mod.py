@@ -418,7 +418,13 @@ def build_bossrush_msgs(mod_dir):
         files = msgedit.bnd4_files(raw)
         name = "EventTextForMap_dlc01.fmg"
         table = msgedit.read_fmg_full(files[name])
-        new = bossrush.message_table(lang)
+        names = {}
+        for fn in ("CL_MenuText.fmg", "CL_MenuText_dlc01.fmg"):
+            t = msgedit.read_fmg_full(files[fn])
+            names.update({b: t[i] for b, i in enumerate(bossrush.BOSS_NAME_IDS) if t.get(i)})
+        if len(names) != 10:
+            log(f"aviso: {lang}: só {len(names)} nomes de Senhores da Noite encontrados")
+        new = bossrush.message_table(lang, names)
         clash = [k for k in new if k in table]
         if clash:
             raise ValueError(f"textos do boss rush: ids já usados em {lang}: {clash[:5]}")
